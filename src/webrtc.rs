@@ -157,15 +157,17 @@ const FRAG_END: u8 = 0;
 /// unauthenticated peer can make a receiver hold. Kept at parity with TCP on purpose: one session
 /// moves between both paths, so a transport-specific ceiling would kill it on the other one.
 const MAX_RECV_MESSAGE: usize = crate::bytes_codec::MAX_FRAME_LENGTH;
-// Four networks, not four names: webrtc-ice queries each URL from its own socket, so entries
-// sharing a host buy no redundancy - the two this list used to carry failed together, in the same
-// millisecond, on a peer whose route to that one host was down. Two anycast, two unicast; the 443
-// entry is for networks that pass no other UDP port.
-static DEFAULT_ICE_SERVERS: [&str; 4] = [
-    "stun:stun.cloudflare.com:3478",
+// The fallback when the server hands out no ICE servers of its own (the `ice-servers` option).
+// Distinct networks, not just distinct names: webrtc-ice queries each URL from its own socket,
+// so entries sharing a host buy no redundancy. The first three answer from mainland China,
+// where the last two (anycast, reachable nearly everywhere else) usually do not; a peer needs
+// one that works from where it is. Keep in step with PUBLIC_STUN in the server's `api/ice.rs`.
+static DEFAULT_ICE_SERVERS: [&str; 5] = [
+    "stun:stun.miwifi.com:3478",
+    "stun:stun.chat.bilibili.com:3478",
+    "stun:stun.hitv.com:3478",
     "stun:stun.l.google.com:19302",
-    "stun:stun.antisip.com:3478",
-    "stun:stun.nextcloud.com:443",
+    "stun:stun.cloudflare.com:3478",
 ];
 
 lazy_static::lazy_static! {
