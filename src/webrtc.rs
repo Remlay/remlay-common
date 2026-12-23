@@ -567,6 +567,11 @@ impl WebRTCStream {
     /// `CONNECT_TIMEOUT` (18s).
     const ICE_MAX_BINDING_REQUESTS: u16 = 74;
 
+    /// How long a working TURN pair is held back for a direct one to validate. The ICE crate's
+    /// default of 2s leaves DTLS and SCTP too little of the time a caller gives WebRTC before it
+    /// settles for its own relay, so a session TURN could carry kept ending up there instead.
+    const RELAY_ACCEPTANCE_MIN_WAIT: Duration = Duration::from_millis(1500);
+
     /// Built and driven on `WEBRTC_RT`: every socket and background task the pc creates must
     /// belong to a runtime that outlives the session (see `WEBRTC_RT`). A caller that abandons
     /// this future mid-await leaves the setup task to finish there; the abandoned result then
@@ -640,6 +645,14 @@ impl WebRTCStream {
         // point while the persistence experiment runs on the controlled side.
         if !remote_endpoint.is_empty() {
             s.set_ice_max_binding_requests(Some(Self::ICE_MAX_BINDING_REQUESTS));
+        }
+        if force_relay {
+            // Every pair runs through TURN, so there is no better one to wait for.
+            s.set_srflx_acceptance_min_wait(Some(Duration::ZERO));
+            s.set_prflx_acceptance_min_wait(Some(Duration::ZERO));
+            s.set_relay_acceptance_min_wait(Some(Duration::ZERO));
+        } else {
+            s.set_relay_acceptance_min_wait(Some(Self::RELAY_ACCEPTANCE_MIN_WAIT));
         }
         // fe80::/10 can only be bound together with a scope id, which `IpAddr` cannot carry, so
         // gathering one never yields a candidate - only a failed bind and a warning per address.
